@@ -6,8 +6,8 @@ router = APIRouter(tags=["greeting"])
 
 # 언어별 인사말 (기본값은 영어)
 GREETINGS = {
-    "en": "Hello world!",
-    "ko": "안녕하세요!",
+    "en": "Final-20240233 Todo App",
+    "ko": "Final-20240233 할 일 앱",
 }
 
 
