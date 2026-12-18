@@ -1,0 +1,43 @@
+# syntax=docker/dockerfile:1
+# Dockerfile-20240233 : 하드닝된 3단계 Multi-stage build (todo-gemini-agent-final)
+
+########## Stage 1: client-build — Node 빌드 도구(npm, tsc, vite)는 이 단계에서만 사용 ##########
+FROM node:22-slim AS client-build
+WORKDIR /usr/local/app
+COPY client/package.json client/package-lock.json ./
+COPY .npmrc .
+RUN npm ci
+COPY client/.eslintrc.cjs client/index.html client/vite.config.ts ./
+COPY client/tsconfig.json client/tsconfig.app.json client/tsconfig.node.json ./
+COPY client/copy-build.js ./
+COPY client/public ./public
+COPY client/src ./src
+RUN npm run build
+
+########## Stage 2: backend-build — 컴파일러(gcc) 포함 python:3.14 에서 venv 구성 ##########
+FROM python:3.14 AS backend-build
+ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+RUN python -m venv /opt/venv
+ENV PATH=/opt/venv/bin:$PATH
+COPY backend/requirements.txt .
+RUN pip install -r requirements.txt
+
+########## Stage 3: final — slim Base OS, 비 root(UID 10001) ##########
+FROM python:3.14-slim AS final
+LABEL org.opencontainers.image.source="https://github.com/unhodrgn/todo-final-20240233" \
+      student-id="20240233"
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH=/opt/venv/bin:$PATH
+RUN groupadd -g 10001 app \
+ && useradd -u 10001 -g 10001 -M -s /usr/sbin/nologin app \
+ && mkdir -p /etc/todos && chown 10001:10001 /etc/todos
+WORKDIR /usr/local/app
+COPY --from=backend-build /opt/venv /opt/venv
+COPY backend/src ./src
+COPY --from=client-build /usr/local/app/dist ./src/static
+USER 10001:10001
+EXPOSE 3000
+HEALTHCHECK --interval=10s --timeout=5s --start-period=20s --retries=3 \
+    CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:3000/api/greeting', timeout=3).status == 200 else 1)"
+CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "3000"]

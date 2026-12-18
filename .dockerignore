@@ -1,5 +1,28 @@
-node_modules
+# VCS / CI
+.git
+.gitignore
+.github
+# 비밀 정보
+.env
+.env.*
+# 의존성 · 캐시
+**/node_modules
 **/__pycache__
 **/.pytest_cache
 backend/.venv
 backend/src/static
+# 테스트
+backend/spec
+backend/pytest.ini
+**/*.test.ts
+**/*.test.tsx
+# 문서 · 바이너리 · 배포 파일
+**/*.md
+**/*.pdf
+**/*.pptx
+**/*.exe
+LICENSE
+charts
+scripts
+*.yaml
+*.yml
